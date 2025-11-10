@@ -1,0 +1,351 @@
+{
+  "name": "Free CRM Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.instantly.ai/api/v2/leads/list",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer MmQxODU1NjItMmQwNi00NGQ0LWE1NTMtYjUyMmI3NWIwOTg1OnVQYndheHBGYndrZA=="
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "campaign",
+              "value": "7aba8ca1-1ef0-4073-a20a-d3f8e9a5f47f"
+            },
+            {
+              "name": "filter",
+              "value": "FILTER_LEAD_INTERESTED"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        96,
+        464
+      ],
+      "id": "8399063c-9e90-4108-8848-8c66860371a9",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "databaseId": {
+          "__rl": true,
+          "value": "249e3ba0-aeb2-805f-97b0-c538ff38f619",
+          "mode": "list",
+          "cachedResultName": "Sales CRM",
+          "cachedResultUrl": "https://www.notion.so/249e3ba0aeb2805f97b0c538ff38f619"
+        },
+        "returnAll": true,
+        "simple": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        -192,
+        464
+      ],
+      "id": "c9ff1c80-3bd5-4cbc-b416-b7bad6d56899",
+      "name": "Notion1",
+      "credentials": {
+        "notionApi": {
+          "id": "7EVyKjrerJfnOTKr",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Input 1 = Notion contacts\n// Input 2 = Instantly leads\n\n// Extract emails from Notion's API format\nconst notionData = $items(\"Notion1\", 0, 0).map(item => item.json);\nconst notionEmails = new Set(\n  notionData\n    .map(contact => (contact.properties?.Email?.email || \"\").trim().toLowerCase())\n    .filter(email => email) // remove blanks\n);\n\n// Get Instantly leads and flatten 'items' arrays from each page\nconst instantlyPages = $items(\"HTTP Request1\", 0, 0).map(item => item.json);\nconst instantlyData = instantlyPages.flatMap(page => page.items || []);\n\n// Remove leads already in Notion\nconst filteredLeads = instantlyData.filter(lead => {\n  const email = (lead.email || \"\").trim().toLowerCase();\n  return email && !notionEmails.has(email);\n});\n\n// Deduplicate by email within Instantly results\nconst seenEmails = new Set();\nconst uniqueLeads = filteredLeads.filter(lead => {\n  const email = (lead.email || \"\").trim().toLowerCase();\n  if (!email || seenEmails.has(email)) return false;\n  seenEmails.add(email);\n  return true;\n});\n\n// Output in flat \"column style\"\nreturn uniqueLeads.map(lead => ({\n  json: {\n    id: lead.id || \"\",\n    timestampCreated: lead.timestamp_created || \"\",\n    timestampUpdated: lead.timestamp_updated || \"\",\n    organizationId: lead.organization || \"\",\n    status: lead.status || null,\n    emailOpenCount: lead.email_open_count || 0,\n    emailReplyCount: lead.email_reply_count || 0,\n    emailClickCount: lead.email_click_count || 0,\n    companyDomain: lead.company_domain || \"\",\n    statusSummary: lead.status_summary || {},\n    campaignId: lead.campaign || \"\",\n    email: lead.email || \"\",\n    website: lead.website || lead.payload?.website || \"\",\n    lastName: lead.last_name || lead.payload?.lastName || \"\",\n    firstName: lead.first_name || lead.payload?.firstName || \"\",\n    jobTitle: lead.payload?.jobTitle || \"\",\n    headline: lead.payload?.headline || \"\",\n    city: lead.payload?.city || \"\",\n    state: lead.payload?.state || \"\",\n    country: lead.payload?.country || \"\",\n    linkedIn: lead.payload?.linkedIn || \"\",\n    icebreaker: lead.payload?.icebreaker || \"\",\n    organizationName: lead.payload?.organization_name || \"\",\n    organizationShortDescription: lead.payload?.organization_short_description || \"\",\n    emailRepliedStep: lead.email_replied_step || null,\n    emailRepliedVariant: lead.email_replied_variant || null,\n    interestStatus: lead.lt_interest_status || null,\n    timestampLastContact: lead.timestamp_last_contact || \"\",\n    timestampLastReply: lead.timestamp_last_reply || \"\",\n    timestampLastInterestChange: lead.timestamp_last_interest_change || \"\",\n    lastContactedFrom: lead.last_contacted_from || \"\",\n    uploadMethod: lead.upload_method || \"\",\n    assignedTo: lead.assigned_to || \"\",\n    timestampLastTouch: lead.timestamp_last_touch || \"\",\n    espCode: lead.esp_code || null\n  }\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        464
+      ],
+      "id": "f05347f1-ddba-4002-9a70-11b5eb22f01a",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "databaseId": {
+          "__rl": true,
+          "value": "249e3ba0-aeb2-805f-97b0-c538ff38f619",
+          "mode": "list",
+          "cachedResultName": "Sales CRM",
+          "cachedResultUrl": "https://www.notion.so/249e3ba0aeb2805f97b0c538ff38f619"
+        },
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Contact Name|title",
+              "title": "={{ $('Code').item.json.firstName }} {{ $('Code').item.json.lastName }}"
+            },
+            {
+              "key": "Email|email",
+              "emailValue": "={{ $('Code').item.json.email }}"
+            },
+            {
+              "key": "Status|status",
+              "statusValue": "Positive Reply (Add/ Introduction Linkedin+IG)"
+            },
+            {
+              "key": "Last Contacted|date",
+              "date": "={{ $('HTTP Request2').item.json.items[0].timestamp_created }}"
+            },
+            {
+              "key": "Notes|rich_text",
+              "textContent": "={{ $json.message.content }}"
+            },
+            {
+              "key": "Original Contact Date|date",
+              "date": "={{ $('HTTP Request2').item.json.items[4].timestamp_email }}"
+            },
+            {
+              "key": "Our Sending Email|rich_text",
+              "textContent": "={{ $('HTTP Request2').item.json.items[0].from_address_email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        1744,
+        432
+      ],
+      "id": "1e87a16e-5ba9-42fc-a753-bdc741e9921f",
+      "name": "Notion2",
+      "credentials": {
+        "notionApi": {
+          "id": "7EVyKjrerJfnOTKr",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=I want you to analyze all of this  stuff below and then create a description of  the exchange of emails with time stamps  25-30 WORDS MAX, give some context with names and dates and time convert it to pacfic timing and what step of the sequence just give detial on the times and the copy sent and received\n\n{{ $('Code').item.json.toJsonString() }}\n{{ $('HTTP Request2').item.json.toJsonString() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        1264,
+        464
+      ],
+      "id": "523b7e99-0d9a-4bfd-9d21-48ed49120985",
+      "name": "OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "ZvV0aUMlqYmDgYkx",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.instantly.ai/api/v2/emails?lead={{ $json.email }}&campaign_id={{ $json.campaignId }}&limit=10\n",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        976,
+        464
+      ],
+      "id": "257235be-b55a-47f6-b1ec-722b3fc85d7f",
+      "name": "HTTP Request2",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "Gd7y1vmODweqCYaS",
+          "name": "Instantly"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": "=1",
+        "options": {
+          "reset": false
+        }
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        608,
+        464
+      ],
+      "id": "dc670c9b-24c7-4613-aa8a-685b7e276bd7",
+      "name": "Loop Over Items1"
+    },
+    {
+      "parameters": {
+        "content": "# Creates the contact lead Manually\n\n\n\nReads the Notion Crm\n\nif email is not in there \n\ncreate the card with all the information and have ai read the whole conversation to add notes on it \n\nRuns this once a day ",
+        "height": 464,
+        "width": 320,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        -80
+      ],
+      "id": "e11d05e6-66c0-4f7d-ad4a-90adaabfd582",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -496,
+        464
+      ],
+      "id": "9a4f5c61-b51d-4b96-a627-b4a65b2d91ea",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion2": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Notion2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items1": {
+      "main": [
+        [],
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Notion1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1
+  },
+  "versionId": "c35e6e15-7193-47cd-aac3-bfce55c50d65",
+  "meta": {
+    "instanceId": "1b23e04a7e5f68cb2cf00ea9b73164ef8f5dc6086e4d8dc9d44f2be8930041e1"
+  },
+  "id": "vA1QCIuim4nTgRT8",
+  "tags": []
+}
